@@ -4,6 +4,7 @@
 // The guest threads are real CreateThread / StartThread SVCs whose entries are C functions run by dm_thread_enter below (the Makefile builds this with DM_TEST_THREAD_ENTER).
 // peanuts_lock_spin_ns() is strong here and overrides hle_thread.c's weak definition; this test links hle_thread.c and does not include it.
 #include "../dm.h"
+#include "../lock_spin_auto.h"
 #include <signal.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -11,6 +12,9 @@
 #include <stdlib.h>
 #include <sched.h>
 #include <unistd.h>
+
+// Lock arbitration does not use the guest lock observer.
+__attribute__((weak)) void gate_obs_set(int id, void (*fn)(uint64_t *, int)) { (void)id; (void)fn; }
 
 int svc_thread(int num, uint64_t *regs);
 uint32_t svc_thread_main_init(void);
@@ -278,6 +282,7 @@ int main(void) {
     stress_case('d', "3 threads, stress, spin 2 ms", 2000000);
     stress_case('d', "3 threads, stress, spin 2 us", 2000);
     stress_case('d', "3 threads, stress, no spin", 0);
+    stress_case('d', "3 threads, stress, adaptive spin", LOCK_SPIN_AUTO_NS);
     alarm(0);
     if (g_fails) printf("FAILED: %d of %d cases\n", g_fails, g_total);
     else printf("all passed: %d/%d\n", g_total, g_total);
